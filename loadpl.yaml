@@ -1,0 +1,42 @@
+name: Load Dataset to Pie Schema
+description: Loads dataset and uploads to Pie Schema, returning dataset URL.
+
+inputs:
+  - {
+      name: dataset_name,
+      type: String,
+      description: "Dataset name (huggingface or local)",
+    }
+  - { name: source_type, type: String, description: "huggingface | local" }
+outputs:
+  - { name: dataset_url, type: String }
+
+implementation:
+  container:
+    image: python:3.9
+    command:
+      - sh
+      - -c
+      - |
+        python3 -u - <<'EOF'
+        import sys, os
+        from datasets import load_dataset
+        import pie_schema_sdk  # hypothetical SDK
+
+        dataset_name = sys.argv[1]
+        source_type = sys.argv[2]
+
+        if source_type == "huggingface":
+            ds = load_dataset(dataset_name)
+            local_path = "/tmp/dataset.csv"
+            ds['train'].to_csv(local_path)
+        else:
+            local_path = dataset_name  # local file path
+
+        # Upload to Pie Schema
+        url = pie_schema_sdk.upload(local_path, f"{dataset_name}.csv")
+        print(url, file=open("/tmp/dataset_url", "w"))
+        EOF
+    args:
+      - { inputValue: dataset_name }
+      - { inputValue: source_type }

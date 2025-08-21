@@ -1,0 +1,56 @@
+name: Preprocess Dataset from Pie Schema
+description: Fetch dataset from Pie Schema, preprocess it, upload processed splits back, and return URLs.
+
+inputs:
+  - {
+      name: dataset_url,
+      type: String,
+      description: "URL of dataset in Pie Schema",
+    }
+  - {
+      name: preprocessing_fn,
+      type: String,
+      description: "Preprocessing method",
+    }
+outputs:
+  - { name: train_url, type: String }
+  - { name: test_url, type: String }
+  - { name: labels_url, type: String }
+
+implementation:
+  container:
+    image: python:3.9
+    command:
+      - sh
+      - -c
+      - |
+        python3 -u - <<'EOF'
+        import sys, pandas as pd
+        import pie_schema_sdk  # hypothetical SDK
+
+        dataset_url, fn = sys.argv[1], sys.argv[2]
+
+        # Download dataset
+        local_path = pie_schema_sdk.download(dataset_url, "/tmp/raw.csv")
+        df = pd.read_csv(local_path)
+
+        # Apply preprocessing (simple example: normalize columns)
+        if fn == "normalize":
+            df = (df - df.mean()) / df.std()
+
+        # Split train/test/labels
+        train = df.sample(frac=0.8)
+        test = df.drop(train.index)
+        labels = df["label"]
+
+        train_url = pie_schema_sdk.upload("/tmp/train.csv", "train.csv")
+        test_url = pie_schema_sdk.upload("/tmp/test.csv", "test.csv")
+        labels_url = pie_schema_sdk.upload("/tmp/labels.csv", "labels.csv")
+
+        open("/tmp/train_url","w").write(train_url)
+        open("/tmp/test_url","w").write(test_url)
+        open("/tmp/labels_url","w").write(labels_url)
+        EOF
+    args:
+      - { inputValue: dataset_url }
+      - { inputValue: preprocessing_fn }
